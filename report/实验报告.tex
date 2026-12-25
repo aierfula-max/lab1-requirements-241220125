@@ -1,0 +1,385 @@
+\documentclass[11pt,a4paper]{ctexart}
+
+% ---------- 字体与页面 ----------
+\usepackage{fontspec}
+\setCJKmainfont{Noto Serif CJK SC}
+\setCJKsansfont{Noto Sans CJK SC}
+\setCJKmonofont{Noto Sans Mono CJK SC}
+\usepackage{geometry}
+\geometry{left=2.4cm,right=2.4cm,top=2.5cm,bottom=2.4cm}
+\usepackage{setspace}
+\setstretch{1.28}
+\setlength{\parskip}{0.35em}
+
+% ---------- 图表与颜色 ----------
+\usepackage{xcolor}
+\definecolor{mainblue}{RGB}{24,78,119}
+\definecolor{lightblue}{RGB}{235,243,249}
+\definecolor{accent}{RGB}{176,58,46}
+\definecolor{graytext}{RGB}{90,90,90}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{float}
+\usepackage{multirow}
+\usepackage{enumitem}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,shapes.geometric}
+\usepackage{tcolorbox}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf,skip=5pt}
+
+% ---------- 标题格式 ----------
+\titleformat{\section}
+  {\Large\bfseries\sffamily\color{mainblue}}{\thesection}{0.55em}{}
+\titlespacing*{\section}{0pt}{1.15em}{0.45em}
+\titleformat{\subsection}
+  {\large\bfseries\sffamily\color{mainblue}}{\thesubsection}{0.5em}{}
+\titlespacing*{\subsection}{0pt}{0.9em}{0.3em}
+
+% ---------- 页眉页脚 ----------
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{graytext}实验一\quad 需求分析报告}
+\fancyhead[R]{\small\color{graytext}栖居酒店在线预订系统}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{mainblue}\leaders\hrule height \headrulewidth\hfill}}
+
+% ---------- 列表 ----------
+\setlist[itemize]{leftmargin=1.6em,itemsep=2pt,topsep=3pt}
+\setlist[enumerate]{leftmargin=1.8em,itemsep=2pt,topsep=3pt}
+
+% ---------- 关键信息框 ----------
+\newtcolorbox{keybox}[1][]{
+  colback=lightblue,colframe=mainblue,boxrule=0.6pt,arc=2pt,
+  left=7pt,right=7pt,top=5pt,bottom=5pt,fonttitle=\bfseries\sffamily,
+  title=#1
+}
+
+\begin{document}
+
+% ================= 封面 =================
+\begin{titlepage}
+\thispagestyle{empty}
+\centering
+\vspace*{2.2cm}
+
+{\sffamily\large 南京大学\quad 软件工程实践}\\[0.6cm]
+{\color{mainblue}\rule{\textwidth}{0.8pt}}\\[0.8cm]
+
+{\sffamily\bfseries\fontsize{26}{34}\selectfont 实验一\quad 需求分析报告}\\[0.7cm]
+{\sffamily\LARGE 栖居酒店在线预订系统}\\[0.35cm]
+{\large 面向中小连锁酒店的预订、房态与订单管理系统}
+
+\vspace{1.0cm}
+{\color{mainblue}\rule{\textwidth}{0.4pt}}\\[1.4cm]
+
+\begin{tabular}{rl}
+{\sffamily 学\quad 号：} & 241220125 \\[0.35cm]
+{\sffamily 姓\quad 名：} & 王璟昊 \\[0.35cm]
+{\sffamily 甲\quad 方：} & 刘浩宸（241220011） \\[0.35cm]
+{\sffamily 项目编号：} & 实验一项目 4（酒店预订系统） \\[0.35cm]
+{\sffamily 完成日期：} & 2026 年 10 月 19 日 \\[0.35cm]
+{\sffamily 仓库地址：} & \small\url{https://github.com/aierfula-max/lab1-requirements-241220125} \\
+\end{tabular}
+
+\vfill
+\begin{keybox}[交付物概览]
+\small
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+需求规模： & 34 条需求，其中已确认 18 条（功能 13、非功能 3、约束 2），已变更 14 条，待确认 1 条，已拒绝 1 条 \\
+过程记录： & 4 轮访谈（正式访谈、跟进沟通、定稿确认、复审后确认各 1 轮），首轮 AI 生成 + 7 轮追问，16 项人工审查 \\
+关键结论： & 订单 7 状态机、跨日库存原子扣减、下单幂等、停售与无房区分、退款只记账、日志追加写 \\
+\end{tabularx}
+\end{keybox}
+
+\end{titlepage}
+
+% ================= 1 项目概况 =================
+\section{项目概况}
+
+\subsection{要解决的问题}
+
+栖居酒店是一家在本地经营 3 家直营店的小型连锁酒店。当前订房主要依靠电话、微信和前台 Excel 登记：同一房间可能被电话和微信两个渠道重复卖出；周末和节假日的价格由店长在群里通知，前台改价容易漏；停售、装修、包场等信息没有统一入口；订单从下单到退房缺少完整记录，出现纠纷时难以追溯。
+
+系统要解决的核心问题有三个：第一，建立以“房型 + 日期”为粒度的统一库存，杜绝超卖和重复售卖；第二，把价格、停售和订单状态收敛到同一套规则中，保证前台、店长和平台看到一致的数据；第三，为下单、确认、取消、修改、入住、退房和退款建立可追溯的操作记录。
+
+\subsection{项目目标}
+
+\begin{itemize}
+  \item 为顾客提供按城市、日期、人数、房型和价格查询可订房型，并完成预订、取消和修改的线上入口。
+  \item 为酒店前台提供确认、拒绝、入住、退房和本店订单查询能力；为店长提供房型、每日库存、价格、停售、酒店资料和统计报表能力。
+  \item 为平台管理员提供酒店入驻审核、上下架、全平台订单与日志查询、纠纷订单强制取消能力。
+  \item 用可验收的指标约束性能、安全、可用性、备份恢复和易用性，而不是只写“快速、安全、稳定”。
+\end{itemize}
+
+\subsection{系统范围与明确不实现的内容}
+
+本期范围覆盖酒店入驻、房型与每日库存、价格与停售、查询、下单、确认、拒绝、取消、修改、入住、退房、统计和日志。表 \ref{tab:scope} 同时列出明确不实现的内容，防止后续实现阶段被“顺手加上”。
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{本期范围与非范围}\label{tab:scope}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{7.3cm}X@{}}
+\toprule
+\textbf{本期实现} & \textbf{本期明确不实现} \\
+\midrule
+酒店入驻与平台审核；酒店资料与营业状态 & 在线支付、微信/支付宝、支付回调与对账 \\
+房型、每日库存、每日价格、按日期停售 & 发票、短信/邮件真实发送、地图导航 \\
+多条件可订房查询、分页与价格排序 & 推荐算法、会员积分、优惠券、评价与评分 \\
+下单、跨日库存原子扣减、价格快照、幂等 & 第三方 OTA 渠道对接、渠道房态同步 \\
+确认、拒绝、超时取消、顾客取消、改单 & 真实资金清算；退款只记金额与状态，线下处理 \\
+入住、退房、提前退房、未入住关闭 & 多币种、跨境税务、收益管理算法 \\
+经营统计、关键操作日志、CSV 导出 & 移动端原生 App（仅做响应式网页） \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ================= 2 整体业务分析 =================
+\section{整体业务分析}
+
+\subsection{主要业务流程}
+
+系统有三类登录角色。顾客完成“查询 $\rightarrow$ 下单 $\rightarrow$ 等待确认 $\rightarrow$ 入住 $\rightarrow$ 退房”的主流程；前台负责确认、拒绝、入住和退房；店长在此之上维护房型、库存、价格和停售；平台管理员负责酒店审核、强制取消和全平台日志。图 \ref{fig:flow} 给出主流程，表 \ref{tab:state} 和表 \ref{tab:forbidden} 给出允许和禁止的状态转换。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  node distance=6.2mm,
+  box/.style={draw=mainblue,fill=lightblue,rounded corners=2pt,align=center,
+              minimum width=5.2cm,minimum height=8.2mm,font=\small},
+  branch/.style={draw=accent,fill=white,rounded corners=2pt,align=center,
+                 minimum width=3.5cm,minimum height=8.2mm,font=\small},
+  arr/.style={-{Stealth[length=2.2mm]},thick,draw=mainblue},
+  barr/.style={-{Stealth[length=2.2mm]},thick,draw=accent}
+]
+\node[box] (q) {顾客按城市、日期、人数查询可订房型};
+\node[box,below=of q] (o) {提交订单：幂等校验 + 逐晚扣减库存};
+\node[box,below=of o] (p) {待确认（库存已占用，限时 30 分钟）};
+\node[box,below=of p] (c) {已确认};
+\node[box,below=of c] (i) {已入住};
+\node[box,below=of i] (d) {已完成（退房）};
+
+\draw[arr] (q) -- (o);
+\draw[arr] (o) -- (p);
+\draw[arr] (p) -- node[right,font=\scriptsize,align=left]{前台确认\\（再校验库存）} (c);
+\draw[arr] (c) -- node[right,font=\scriptsize]{核对入住人} (i);
+\draw[arr] (i) -- node[right,font=\scriptsize]{退房结算} (d);
+
+\node[branch] (rej) at ($(p.east)+(3.6,0)$) {已拒绝\\（前台填写原因）};
+\node[branch] (can) at ($(c.east)+(3.6,0)$) {已取消\\（顾客/停业/强制）};
+\node[branch] (no)  at ($(c.east)+(3.6,-1.15)$) {未入住关闭\\（入住日 24:00）};
+
+\draw[barr] (p.east) -- node[above,font=\scriptsize]{拒绝} (rej.west);
+\draw[barr] (c.east) -- node[above,font=\scriptsize]{取消} (can.west);
+\draw[barr] (c.east) -- node[below,font=\scriptsize]{未到店} (no.west);
+\end{tikzpicture}
+\caption{预订主流程（待确认状态还可因超时或顾客取消转为已取消，完整转换见表 \ref{tab:state}、表 \ref{tab:forbidden}）}
+\label{fig:flow}
+\end{figure}
+
+流程中的关键控制点有四个。第一，下单时必须在同一事务内扣减入住期间每一晚的库存，任何一晚不足则整单失败，不能出现“扣了两晚、第三晚失败”的半成功状态。第二，待确认订单有 30 分钟确认期，超时由系统自动取消并释放库存；确认前前台还要再校验一次库存。第三，取消、拒绝、停业、强制取消和未入住关闭都要释放库存，但释放范围和是否扣费不同，必须按状态机执行。第四，所有状态变化都要记录操作人、原因和库存影响，便于对账和追溯。
+
+需要特别区分三类不可售/停业：停售只阻止指定房型日期的订单；暂停营业只停止新单，已确认订单继续履约；临时停业/无法接待才由酒店逐单取消并全额退款。提前退房释放的是退房日当晚至原退房日前一晚的未入住间夜，而不是“退房日之后”的全部日期。
+
+\subsection{主要数据之间的关系}
+
+系统保存 10 类数据：用户、酒店、房型、每日库存与价格、订单、订单每晚明细、入住人、退款记录、订单变更记录和操作日志。表 \ref{tab:data} 给出实体、关联和唯一约束。数据关系的核心是“订单—每晚明细—每日库存”三者对齐：订单的总价来自每晚明细，每晚明细对应到（房型，日期）的库存扣减，任何一侧不一致都会在每日对账中暴露。
+
+每日库存允许惰性初始化：某日期没有记录时，按房型可售数和基准价视为可售，首次下单时在同一事务内创建记录；停售标记或 0 间覆盖默认值。退款记录按事件 1:N 追加，同一事件幂等，避免改单差价、提前退房和取消多次退款被唯一约束挡住。
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{主要数据实体、关联与唯一约束}\label{tab:data}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{2.0cm}>{\raggedright\arraybackslash}p{3.8cm}>{\raggedright\arraybackslash}p{3.9cm}X@{}}
+\toprule
+\textbf{实体} & \textbf{关键字段} & \textbf{关联关系} & \textbf{唯一约束 / 说明} \\
+\midrule
+用户 & 用户 ID、手机号、密码哈希、角色、状态、所属酒店 & 1:N 订单；1:N 操作日志 & 手机号全局唯一；酒店员工必须绑定所属酒店 \\
+酒店 & 酒店 ID、名称、城市、地址、联系电话、营业状态 & 1:N 房型；1:N 订单 & 关键资料修改需平台审核 \\
+房型 & 房型 ID、酒店 ID、名称、可售房间数、人数上限、床型 & N:1 酒店；1:N 每日库存 & 同一酒店内房型名称唯一 \\
+每日库存 & 房型 ID、日期、可售间数、单价、停售标记 & N:1 房型 & （房型，日期）唯一；单价 > 0、间数 ≥ 0；无记录按默认值初始化 \\
+订单 & 订单号、用户 ID、酒店 ID、房型 ID、日期、间数、状态、总价、请求号 & N:1 用户/酒店/房型；1:N 每晚明细/变更/退款 & 订单号唯一；（用户，请求号）唯一 \\
+每晚明细 & 订单号、日期、单价、间数、小计 & N:1 订单 & （订单，日期）唯一；明细之和等于订单总价 \\
+入住人 & 订单号、姓名、手机号 & N:1 订单 & 本期不存证件号（REQ-034 待确认） \\
+退款记录 & 退款单号、订单号、应退、扣费、责任方、状态 & N:1 订单 & 退款单号唯一；同一事件幂等 \\
+变更记录 & 变更 ID、订单号、改前、改后、差价、操作人 & N:1 订单 & 只追加，不覆盖历史 \\
+操作日志 & 日志 ID、操作人（可空）、角色、动作、对象、改前改后、IP、请求号 & N:1 用户（系统动作记 system） & 只追加；保留 180 天；手机号脱敏 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+数据同步遵循三条规则。其一，订单状态、对应日期库存、退款记录、变更记录和日志必须在同一个数据库事务内更新，任一步失败全部回滚。其二，金额统一以整数“分”存储，日期区间按入住日含、退房日不含处理，避免浮点误差和跨日歧义。其三，每日凌晨运行对账任务，比较“订单每晚明细汇总”和“每日库存已售数”，差异大于 0 时告警并生成差异清单，在人工核对前不自动修改历史数据。
+
+\subsection{业务状态和状态转换}
+
+订单是系统的核心业务信息，共 7 个状态。表 \ref{tab:state} 给出允许的转换、触发角色和库存影响；表 \ref{tab:forbidden} 给出明确禁止的转换。状态机的实现要求使用版本号或行锁：两个操作同时读取同一版本时只有一个能提交，另一个返回 409，不能用“后写覆盖”。
+
+\begin{table}[H]
+\centering
+\small
+\caption{订单状态与允许的转换}\label{tab:state}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{1.7cm}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{4.0cm}>{\raggedright\arraybackslash}p{3.0cm}X@{}}
+\toprule
+\textbf{当前状态} & \textbf{允许转换为} & \textbf{触发操作 / 角色} & \textbf{库存影响} & \textbf{备注} \\
+\midrule
+待确认 & 已确认 & 前台/店长确认，且库存校验通过 & 不变（下单已占用） & 确认前再校验一次库存 \\
+待确认 & 已拒绝 & 前台/店长拒绝，必须选原因 & 释放全部日期 & “其他”需填说明 \\
+待确认 & 已取消 & 顾客取消，或 30 分钟超时任务 & 释放全部日期 & 取消原因记“超时未确认” \\
+已确认 & 已入住 & 前台/店长办理入住 & 不变 & 非入住日需店长放行 \\
+已确认 & 已取消 & 顾客取消、酒店停业、管理员强制 & 释放全部日期 & 停业/强制取消全额退 \\
+已确认 & 未入住关闭 & 入住日 24:00 系统自动关闭 & 释放入住日之后的日期 & 首晚不退 \\
+已入住 & 已完成 & 前台/店长办理退房 & 提前退房释放退房日当晚至原退房日前一晚 & 正常退房不释放 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\caption{明确禁止的状态转换及原因}\label{tab:forbidden}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{5.3cm}X@{}}
+\toprule
+\textbf{禁止的转换} & \textbf{原因} \\
+\midrule
+待确认 $\rightarrow$ 已入住、待确认 $\rightarrow$ 已完成 & 未确认的订单不能跳过确认和入住校验，否则可能把无房订单交给客人 \\
+已确认 $\rightarrow$ 已拒绝 & 已确认后不能再用“拒绝”处理；确因酒店原因无法接待，走取消并全额退 \\
+已确认 $\rightarrow$ 已完成 & 必须先办理入住，否则无法核对入住人和实际住店 \\
+已入住 $\rightarrow$ 已取消、已拒绝 & 已入住订单只能退房完成；纠纷走线下处理，避免篡改在住记录 \\
+已完成 $\rightarrow$ 已取消 & 已完成是终态，取消会破坏收入和库存统计 \\
+任何终态 $\rightarrow$ 其他状态 & 已完成、已取消、已拒绝、未入住关闭均为终态，只能重新下单 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+状态机还需要与停业语义配合：暂停营业本身不触发任何状态转换；只有酒店对无法接待的订单逐单取消，或管理员强制取消，才进入“已取消”。提前退房只影响“已完成”订单的库存释放范围，不改变状态路径。
+
+\subsection{权限、异常与日志的关键规则}
+
+权限控制同时校验“功能权限”和“数据范围”：顾客只能看本人订单；前台只能处理本店订单；店长在本店范围内维护房型、库存、价格、停售和退款状态；平台管理员可以审核酒店、强制取消、配置单店确认时限和查看全平台日志，但不能直接修改订单金额、库存和价格；确认时限店长只读。跨酒店或跨用户的访问统一返回 404，避免泄露资源是否存在；越权写操作返回 403 并记录安全日志。退款记录按事件 1:N 追加，系统自动任务的操作人记为 system。
+
+异常处理重点覆盖六类冲突：同一请求重发（用户 + request\_id 幂等）、不同请求号的重复提交（2 分钟内提示并二次确认）、多人抢最后一间房（50 并发下只能 1 单成功）、确认与超时并发（版本号控制，后提交者 409）、改单时新旧日期重叠（按日差额，重叠不重复占用）、停售与下单并发（以事务提交顺序为准）。这些规则在 REQ-008、REQ-010、REQ-013、REQ-017、REQ-024、REQ-029 中都有对应的验收方法。
+
+日志覆盖登录、订单全生命周期、库存与价格变更、停售、酒店审核、强制取消、退款状态变更和日志导出。每条日志包含 13 个字段，只允许追加，保留 180 天；店长可查本店，管理员可查全平台并导出 CSV，导出动作本身再记一条日志，手机号在日志和导出文件中脱敏。
+
+% ================= 3 实验总结 =================
+\section{实验总结}
+
+\subsection{访谈中的困难与解决方法}
+
+本次访谈的甲方是刘浩宸同学（241220011），他提出为自家经营的 3 家直营酒店做一套在线预订系统。正式访谈在 2026-10-17 20:00–21:15 进行，10-18 19:30–20:10 做跟进沟通，10-19 00:05–00:20 在定稿前又确认了被拒绝的需求、非功能指标和待确认事项，00:40–00:55 按复审意见补做 INT-04，逐条确认停业语义、提前退房、默认库存、统计口径和审核规则。四轮记录都保留在 chat.txt 中，按行编号引用。
+
+访谈安排本身也有困难。刘浩宸白天要看店，只能约在晚上；正式访谈和跟进沟通之间隔了一天，部分业务细节需要重新核对。解决办法是每次访谈后当天整理成带行号的记录，下一次访谈先复述上一轮的结论，再进入新问题；这样既能发现前后矛盾，也方便把每条需求追溯到具体行号。
+
+访谈中遇到的第一个困难是刘浩宸习惯用业务语言而不是可验收的语言回答。例如“系统要快”“要稳定”“安全要做好”，都无法直接写成需求。解决方法是继续追问具体场景、数据量和时点，把“快”落到“5 万家酒店、50 万条每日库存、50 并发下查询 P95 不超过 1 秒、下单 P95 不超过 2 秒”（INT-01-L070），把“稳定”落到“全年可用性 99.5\%、RPO 5 分钟、RTO 30 分钟”（INT-01-L072）。
+
+第二个困难是前后回答存在矛盾。首轮访谈中刘浩宸说“支付不接入”，但 AI 初稿却生成了完整的在线支付需求；刘浩宸说“暂停营业不能系统一键全取消”，初稿却写成“自动取消所有未入住订单”。解决方法是把访谈逐行编号，审查时逐条回到原话核对，并在跟进沟通中直接指出矛盾。INT-02-L002 还澄清了“无房”和“停售”不是一回事，促使最终需求把两者拆开。
+
+第三个困难是有些内容刘浩宸也无法当场确认。例如入住人证件号是否入库，他明确说“要等法务确认，先别写成已确认”（INT-02-L026）；订单最长 30 晚、预热 5 分钟、故障切换 30 秒等细节也没有在首轮访谈中给出。解决方法是分别标为“待确认”或“假设”，在定稿前的 INT-03 中再次确认：30 晚作为可配置假设保留，证件号继续待确认，预热和切换时长写“假设”。这样既没有把猜测写成已确认，也保留了后续验证的入口。
+
+\subsection{AI 整理需求的作用与局限}
+
+AI 在本次实验中主要起了三个作用。第一，快速生成结构完整的第一版：把前两轮访谈整理成 22 条带 10 个字段的需求，覆盖了角色、房型、库存、查询、下单、确认、取消、入住、退房、统计等主流程，节省了大量排版和归类时间。第二，提供检查清单：在追问“对照实验要求还缺什么”时，AI 按访谈行号列出了停售、幂等、未入住、无房/停业、顾客订单查询、数据约束、并发、备份、易用性等 12 个缺口，作为人工审查的对照表。第三，帮助把模糊表述改写成可验收条款，例如把“系统要快”拆成测试环境、数据量、并发数、样本数和 P95 指标。
+
+AI 的局限同样明显。最严重的是编造：初稿把“支付不接入”误读成“接入支付”，自行生成了微信/支付宝、支付回调、重复支付退款等整条 REQ-014；还自行加了“密码连续错误 5 次锁定 10 分钟”这类访谈没有的细节。其次是遗漏边界：初稿的状态机只有 5 个状态，漏了已拒绝和未入住关闭，还允许“已完成 $\rightarrow$ 已取消”；下单没有写跨日整单失败和同事务；退房写成“释放全部库存”，会把已住夜晚重复卖出。第三是“看起来完整但不可验收”：性能、安全、稳定性三条都只有形容词，没有对象、条件和通过标准。第四是合并目标：初稿把“停售”“无房”“暂停营业”混在一条里，导致职责和库存影响说不清。
+
+这些问题说明，AI 适合做“初稿”和“检查清单”，不能做“需求来源”。需求的最终依据必须是访谈原话或实验要求；AI 生成的每一条都要能回到某个 INT 行号，回不去的就要删除、改写或标待确认。
+
+\subsection{人工审查的方法与结果}
+
+人工审查按四步进行。第一步查来源：每条需求的“来源”必须能在 chat.txt 找到原话，找不到的标为无依据。第二步查矛盾：把需求与访谈、需求与需求之间逐条对照，重点看支付、停售、退款、库存释放这些容易前后不一致的地方。第三步查状态和权限：把 7 个状态的所有允许/禁止转换列成表，把三类角色的功能权限和数据范围列成矩阵。第四步查可验收性：每条非功能需求必须有对象、条件、指标和验收方法，每条功能需求必须有正常结果、异常情况和验收步骤。
+
+审查共记录 16 项有代表性的结果，其中 1 项删除并转为“已拒绝”（REQ-014 在线支付），15 项修改或补充。典型的四项是：REV-007 发现整条在线支付需求属于编造，依据 INT-01-L004、L006 和 INT-02-L022 删除；REV-009 发现状态机缺 2 个状态且允许非法转换，按 INT-01-L034、L046 重写为 7 状态表；REV-004 发现下单没有跨日原子扣减，补充“任一晚不足整单失败、同事务、库存不为负”；REV-010 发现三条非功能需求不可验收，按 INT-01-L070～L074 和 INT-02-L019/L020 改写为可量化条款。审查后新增 12 条需求（REQ-023～REQ-034），编号接在初稿之后，未改动已有编号。
+
+提交前又按外部审查报告完成 13 项补充修订（FIX-01～FIX-13），其中 11 条需求由“已确认”改为“已变更”。外部审查重点修正了四个 P0：REQ-004/026 的停业语义、REQ-016 的提前退房释放范围、REQ-018 的统计计费口径、REQ-006 的默认库存；同时修正了 REQ-009 的取消规则版本、REQ-010 的确认时限权限和 REQ-028 的退款基数等 P1 缺口。FIX-01～FIX-09 的关键规则已在 INT-04 中由甲方逐条确认。
+
+最终需求共 34 条：已确认 18 条（功能 13、非功能 3、约束 2），已变更 14 条，待确认 1 条，已拒绝 1 条。除已拒绝的 REQ-014 外，其余 33 条都写明了具体的异常、边界或冲突处理；功能需求共 26 条（已确认 13）、非功能需求 6 条（已确认 3），满足实验“至少 15 条已确认、功能不少于 10 条、非功能不少于 3 条、至少 5 条异常处理”的要求。
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{最终需求统计}\label{tab:stats}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+\textbf{类型} & \textbf{已确认} & \textbf{已变更} & \textbf{待确认} & \textbf{已拒绝} & \textbf{合计} \\
+\midrule
+功能需求 & 13 & 11 & 1 & 1 & 26 \\
+非功能需求 & 3 & 3 & 0 & 0 & 6 \\
+约束 & 2 & 0 & 0 & 0 & 2 \\
+\midrule
+合计 & 18 & 14 & 1 & 1 & 34 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{不足与后续改进}
+
+本次需求分析仍有四个不足。第一，访谈主要来自项目提出人刘浩宸的个人经验，缺少酒店前台一线人员在旺季、超售、客人投诉等场景下的直接访谈；后续实验如果能补充前台访谈，应再核对一遍取消、提前退房和停业处置的细节。第二，部分阈值是假设，例如订单最长 30 晚、性能测试预热 5 分钟、故障切换 30 秒，这些需要在设计或测试实验中用真实环境验证。第三，需求覆盖面较广，后续实现实验可能需要按优先级裁剪；目前已经把 P0 放在库存、订单状态机、权限和日志上，把统计报表和易用性放在 P1。第四，提交前的外部审查又发现 4 个 P0 级业务矛盾和若干 P1 缺口，说明前一轮人工审查对“同一条规则在不同需求中的一致性”检查不够；这些已在最终版修正，并在 INT-04 中由甲方逐条确认；后续应增加跨需求的规则对照表。
+
+% ================= 4 版本信息 =================
+\clearpage
+\section{版本信息}
+
+\begin{table}[H]
+\centering
+\small
+\caption{仓库与版本信息}\label{tab:version}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{4.2cm}X@{}}
+\toprule
+\textbf{项目} & \textbf{内容} \\
+\midrule
+仓库地址 & \url{https://github.com/aierfula-max/lab1-requirements-241220125} \\
+分支名称 & main \\
+lab1-ai-draft 提交 & \texttt{da3daffbf5de532f22b966b23bb6158225a5b07f} \\
+lab1-final 提交 & \texttt{e7ac54b45dec74d8d0c3ae75493dcb3c6d7c1dd3} \\
+requirements.md SHA-256 & \texttt{\footnotesize 5050f43d069623b28a0da54a6068baa364423a94ce53286c9f01774df61acd33} \\
+chat.txt SHA-256 & \texttt{\footnotesize 7e59b3acc6b928f3b3abbc9ad51beb1278a1737e60fa0838085b6ae2981e6f99} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+两个标签均已推送到远程，定稿后未再修改。\texttt{lab1-ai-draft} 对应 AI 首次生成的完整初稿和当时的访谈、首次交互记录；\texttt{lab1-final} 对应人工审查后的最终需求与完整记录。提交压缩包中的 requirements.md 和 chat.txt 直接从 \texttt{lab1-final} 导出，SHA-256 与表 \ref{tab:version} 一致。report.pdf 不包含在 lab1-final 提交中，仅随压缩包提交。
+
+\vspace{0.8cm}
+\noindent{\color{mainblue}\rule{\textwidth}{0.4pt}}
+
+\noindent\small\textbf{附：}完整需求见 requirements.md；访谈、AI 交互和人工审查的逐条记录见 chat.txt。需求编号、来源行号和审查编号在三份材料中一一对应。
+
+\newpage
+\section*{附录 A\quad 实验要求覆盖对照}
+\addcontentsline{toc}{section}{附录 A\quad 实验要求覆盖对照}
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{实验要求与最终需求编号对照}\label{tab:coverage}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{6.3cm}>{\raggedright\arraybackslash}p{4.3cm}X@{}}
+\toprule
+\textbf{实验要求} & \textbf{对应需求} & \textbf{覆盖说明} \\
+\midrule
+三类用户及操作权限 & REQ-001、REQ-002 & 顾客、前台/店长、平台管理员；功能权限 + 数据范围矩阵 \\
+酒店、房型、每日库存、价格、停售 & REQ-003～REQ-006、REQ-023 & 入驻审核、房型上下架、逐日库存与价格、按日期停售 \\
+按城市、日期、人数、房型、价格查询 & REQ-007 & 多条件、分页、价格/可订排序，只返回可订房型 \\
+预订、确认、修改、取消、入住、退房 & REQ-008、REQ-010～REQ-013、REQ-015、REQ-016 & 主流程全覆盖，含改单差额算法与提前退房 \\
+最后一间房、重复预订、跨日库存 & REQ-008、REQ-024、REQ-029 & 事务扣减、幂等键、50 并发防超卖验收 \\
+无房、临时停业、关键操作记录 & REQ-019、REQ-026 & 售罄/停售区分、逐单取消、强制取消、13 字段日志 \\
+至少四个有效状态及允许/禁止转换 & REQ-017 & 7 个状态、允许转换表、禁止转换表、并发版本控制 \\
+数据保存、关联、唯一约束、同步更新 & REQ-028 & 10 类实体、外键关系、6 类唯一键、同事务与每日对账 \\
+多条件查询与统计汇总 & REQ-007、REQ-018 & 查询条件与 8 项经营指标、4 个固定口径 \\
+至少两类异常处理 & REQ-008、REQ-010、REQ-013、REQ-024、REQ-025、REQ-029 & 覆盖重复提交、超时、状态冲突、库存不足、并发、未入住 \\
+性能、安全、可靠性、易用性非功能需求 & REQ-020～REQ-022、REQ-030、REQ-031 & 均写明对象、条件、指标和验收方法 \\
+范围约束与非范围 & REQ-014、REQ-033 & 在线支付等明确不实现，REQ-014 保留为已拒绝 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\noindent\small 统计：最终需求 34 条，已确认 18 条；功能需求 26 条（已确认 13），非功能需求 6 条（已确认 3），约束 2 条；除 REQ-014 外均写明异常、边界或冲突处理。
+
+\end{document}
